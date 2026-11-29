@@ -1,13 +1,9 @@
-@import "@fontsource-variable/geist-mono";
 @import "uplot/dist/uPlot.min.css";
 
 /* The All tab's size keys: one quiet row above the tiles, always there. */
-.overview-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: var(--neon-fs-small); color: var(--neon-dim); }
 /* The All tab's trend is the tile's background: from under the head to the foot,
    faint, so the numbers stay the thing read. */
 .mc-overview .neon-tile .neon-spark { top: 28px; bottom: 0; height: auto; opacity: .45; }
-/* the number grows with the card: 36px on a narrow card, up to 52px on a wide screen */
-.mc-overview .neon-tile-value { font-size: clamp(36px, 12cqw, 52px); }
 /* The board's two routine messages: waiting for a trigger in cyan, the heartbeat
    in yellow (TONG's reserve colour, a third hue by choice: told apart, not a warning). */
 .mc-msg-wait { color: var(--neon-cyan); }
@@ -27,16 +23,6 @@
 .mc-textcard-error { color: var(--neon-alarm); }
 /* One console line, one row: a narrow card scrolls sideways rather than folding a rate line into five. */
 .mc-textcard-box .console-line { white-space: pre; overflow-wrap: normal; padding: 0 6px; gap: 8px; }
-/* The tabs stay on the bar's one line, beside the name and the live dot, however many
-   consoles there are: a long row scrolls sideways inside itself (wheel or trackpad),
-   with no bar of its own. Overrides NEON's "tabs drop to a second row". */
-:root .neon-top, :root .neon-top.stacked { height: 56px; flex-wrap: nowrap; padding-top: 0; row-gap: 0; }
-.neon-top .neon-tabs, .neon-top.stacked .neon-tabs, .mc-tabwrap .neon-tabs {
-  order: 0; flex: 0 1 auto; min-width: 0; height: auto; margin-top: 0;
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
-}
-.neon-top .neon-tabs::-webkit-scrollbar { display: none; }
-.neon-top > :not(.neon-tabs):not(.neon-spacer):not(.mc-tabwrap) { flex-shrink: 0; }
 /* Sources: one row per console. */
 .mc-srclist { display: flex; flex-direction: column; border: 1px solid var(--neon-line); }
 .mc-srcrow {
@@ -54,40 +40,14 @@
 .mc-dot.tone-alarm { background: var(--neon-alarm); }
 /* The form being edited is lit, so an Edit press is seen to land. */
 .mc-editing > * { outline: 1px solid var(--neon-accent); outline-offset: 6px; }
-/* The All bar: Clear, the view choice and − % + all one height. */
-.overview-bar { min-height: 30px; }
-.overview-bar > .neon-command, .overview-bar > .neon-choice, .overview-bar > .neon-choice.small { height: 30px; box-sizing: border-box; }
-.overview-bar > .neon-choice .neon-choice-option, .overview-bar > .neon-choice button { height: 100%; }
 /* A console's own tab on one screen: facts four across, a shorter chart and console. */
 .fact-grid.mc-facts4 { grid-template-columns: repeat(4, max-content minmax(0, 1fr)); gap: 4px 12px; }
 @media (max-width: 60em) { .fact-grid.mc-facts4 { grid-template-columns: repeat(2, max-content minmax(0, 1fr)); } }
-/* Too many tabs for the bar: a key at the row's right end opens all of them below it. */
-.mc-tabwrap { position: relative; display: flex; align-items: stretch; flex: 0 1 auto; min-width: 0; align-self: stretch; }
-.mc-tabmore {
-  all: unset; cursor: pointer; flex: none; align-self: center; padding: 4px 10px; margin-left: 4px;
-  border: 1px solid var(--neon-line); color: var(--neon-dim); font-size: var(--neon-fs-small); white-space: nowrap;
-}
-.mc-tabmore:hover, .mc-tabmore.on { color: var(--neon-accent); border-color: var(--neon-accent); }
-.mc-tabpanel {
-  position: fixed; z-index: 50; top: 56px; left: 0; right: 0; padding: 10px var(--neon-edge);
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px;
-  background: var(--neon-panel); border-bottom: 2px solid var(--neon-accent);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
-}
-.mc-tabcell {
-  all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 6px 10px;
-  border: 1px solid var(--neon-line); background: var(--neon-raise); white-space: nowrap; overflow: hidden;
-}
-.mc-tabcell:hover { border-color: var(--neon-accent); }
-.mc-tabcell.on { border-color: var(--neon-accent); box-shadow: inset 0 -3px 0 var(--neon-accent); }
-.mc-tabcell.on .mc-tabcell-name { color: var(--neon-accent); font-weight: 600; }
-.mc-tabcell-name { overflow: hidden; text-overflow: ellipsis; }
-.mc-tabcell-state { font-size: var(--neon-fs-small); }
 /* Bright: boxes a step off the white page (the kit does panels, Paper and tiles;
    these are minicom's own boxes). */
 :root[data-neon-theme="bright"] { --mc-box: var(--neon-zebra); }
 :root[data-neon-theme="bright"] .mc-textcard,
 :root[data-neon-theme="bright"] .mc-srclist { background: var(--mc-box); }
 
-/* Follow DAQ on, but ganil_daq_monitoring not answering: the run is held as it was. */
-.mc-followerr { color: var(--neon-pink); font-size: var(--neon-fs-small); white-space: nowrap; }
+/* A History row, opened: the numbers that did not fit, the note, the file. */
+.mc-history-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: var(--neon-fs-small); }

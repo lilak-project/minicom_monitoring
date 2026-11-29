@@ -41,7 +41,9 @@ async def stop_recording(source_id: str) -> dict:
 async def start_run(request: RecordingRequest) -> dict:
     """Start a run: every open console records to the same run number."""
     try:
-        return await run_io(monitor.start_run, request.run or None, request.note)
+        run = await run_io(monitor.start_run, request.run or None, request.note)
+        follow.link.announce("start", run["run"])
+        return run
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
 
@@ -52,14 +54,17 @@ async def stop_run() -> dict:
     ended = await run_io(monitor.stop_run)
     if ended is None:
         raise HTTPException(status_code=409, detail="No run is going.")
+    follow.link.announce("stop", ended["run"])
     return ended
 
 
-@router.post("/run/follow")
-async def follow_daq(on: bool) -> dict:
-    """Follow the GANIL DAQ's runs (on) or start and stop by hand (off)."""
-    follow.set_on(on)
-    return {"on": follow.on()}
+@router.post("/run/attach")
+async def attach(leader: str = "") -> dict:
+    """Follow `leader`'s runs (a portal service name); empty stops following."""
+    try:
+        return await run_io(follow.link.attach, leader) if leader else await run_io(follow.link.detach)
+    except Exception as err:  # noqa: BLE001 -- the leader's answer, shown as it is
+        raise HTTPException(status_code=502, detail=f"cannot attach to {leader!r}: {err}") from None
 
 
 @router.get("/runs")

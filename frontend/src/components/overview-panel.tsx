@@ -1,5 +1,5 @@
-import { useState } from "react"
-import { Choice, Command, Empty, Hold, Spacer, Tag, TileGrid, Tile, type Tone } from "@neon"
+import { useEffect, useState } from "react"
+import { Bar, Choice, Command, Empty, Hold, RunBar, Spacer, TileGrid, Tile, type Tone } from "@neon"
 
 import { TextCard } from "@/components/overview-text"
 
@@ -7,8 +7,8 @@ import { now as serverNow } from "@/lib/clock"
 import { formatBytes, formatChannel } from "@/lib/format"
 import { formatAgo, formatDuration } from "@/lib/time"
 import { useAction } from "@/hooks/use-action"
-import { api } from "@/lib/api"
-import type { ChannelKey, DaqSummary, SourceSnapshot } from "@/lib/types"
+import { api, GANIL } from "@/lib/api"
+import type { ChannelKey, DaqStatus, SourceSnapshot } from "@/lib/types"
 import { paint } from "@/lib/paint"
 
 /** The board's last message(s), its routine ones in their colours. */
@@ -101,22 +101,25 @@ export function OverviewPanel({
   // One run across every console: the number is shared, so it is read off any of them.
   const current = sources[0]?.current_run ?? null
   const nextRun = sources[0]?.next_run ?? ""
-  const startRun = () =>
+  const startRun = (label: string) =>
     void run("run", async () => {
-      const started = await api.startRun()
+      const started = await api.startRun(label)
       onChanged()
       return started
-    }, current ? `Closed run ${current.run}, recording run ${nextRun}` : `Recording run ${nextRun}`)
+    }, current ? `Closed run ${current.run}, recording run ${label || nextRun}` : `Recording run ${label || nextRun}`)
   const stopRun = () =>
     void run("run", async () => {
       await api.stopRun()
       onChanged()
     }, current ? `Stopped run ${current.run}` : "Stopped")
+  // Attach (follow.py): the leader starts and stops the runs; Follow DAQ attaches to GANIL.
+  const leader = sources[0]?.run_leader ?? null
+  const following = leader?.service === GANIL
   const toggleFollow = () =>
     void run("run", async () => {
-      await api.followDaq(!follow.on)
+      await api.attach(following ? "" : GANIL)
       onChanged()
-    }, follow.on ? "Runs are started by hand" : "Following the DAQ's runs")
+    }, following ? "Runs are started by hand" : "Following the DAQ's runs")
   const pick = (next: number) => {
     setSize(next)
     try {
@@ -127,37 +130,25 @@ export function OverviewPanel({
   }
   if (sources.length === 0) return <Empty>No consoles yet</Empty>
   const scale = SIZES[size]
-  const follow = sources[0]?.follow_daq ?? { on: false, error: null, daq: null }
-  const columns = Math.min(Math.round(4 / scale), sources.length + (follow.on ? 1 : 0))
+  const columns = Math.min(Math.round(4 / scale), sources.length + (following ? 1 : 0))
   return (
     <>
-      <div className="overview-bar">
-        {current ? <Tag label="RUN" on>{current.run}</Tag> : <Tag label="NEXT">{nextRun}</Tag>}
+      <Bar>
+        <RunBar
+          run={current?.run ?? null}
+          next={nextRun}
+          control={control}
+          busy={pending === "run"}
+          onStart={startRun}
+          onStop={stopRun}
+          follows={leader ? (leader.service === GANIL ? "GANIL DAQ" : leader.service) : null}
+          followError={leader?.error ?? null}
+        />
         {control ? (
-          <Command small on={follow.on} disabled={pending === "run"} onRun={toggleFollow}>
+          // One press attaches to the GANIL DAQ (Attach on the History tab takes any service).
+          <Command small on={following} disabled={pending === "run" || (!!leader && !following)} onRun={toggleFollow}>
             Follow DAQ
           </Command>
-        ) : follow.on ? (
-          <span className="faint">follows DAQ</span>
-        ) : null}
-        {follow.on && follow.error ? (
-          <span className="mc-followerr" title={follow.error}>DAQ not answering</span>
-        ) : null}
-        {control && !follow.on ? (
-          current ? (
-            <>
-              <Command small primary disabled={pending === "run"} onRun={startRun}>
-                New run
-              </Command>
-              <Command small danger confirm={`Stop run ${current.run}?`} disabled={pending === "run"} onRun={stopRun}>
-                Stop
-              </Command>
-            </>
-          ) : (
-            <Command small primary disabled={pending === "run"} onRun={startRun}>
-              Start run
-            </Command>
-          )
         ) : null}
         {control ? (
           // Two presses: it throws away every console's chart and means at once.
@@ -186,7 +177,7 @@ export function OverviewPanel({
         <Command small disabled={size === SIZES.length - 1} onRun={() => pick(size + 1)}>
           +
         </Command>
-      </div>
+      </Bar>
       {/* zoom scales the tile's px with it, so minWidth grows too and fewer fit across. */}
       <div className="mc-overview" style={{ zoom: scale }}>
         {view === "text" ? (
@@ -205,7 +196,7 @@ export function OverviewPanel({
           </div>
         ) : (
         <TileGrid columns={columns} minWidth={290}>
-          {follow.on ? <DaqTile error={follow.error} daq={follow.daq} /> : null}
+          {following ? <DaqTile /> : null}
           {sources.map((source) => {
             const reading = source.status === "reading"
             const v = (key: ChannelKey) =>
@@ -254,10 +245,23 @@ export function OverviewPanel({
   )
 }
 
-/** The GANIL DAQ beside the consoles, while minicom follows its runs. */
-function DaqTile({ error, daq }: { error: string | null; daq: DaqSummary | null }) {
+/** The GANIL DAQ beside the consoles, while minicom follows its runs: its own status, read through the portal. */
+function DaqTile() {
+  const [daq, setDaq] = useState<DaqStatus | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    const read = () =>
+      void api.daqStatus().then(
+        (status) => (setDaq(status), setError(null)),
+        (err: Error) => setError(err.message),
+      )
+    read()
+    const timer = setInterval(read, 3000)
+    return () => clearInterval(timer)
+  }, [])
   const live = daq?.live ?? null
-  const tone: Tone = error || (daq && !daq.daq_up) ? "alarm" : daq && daq.down.length ? "warn" : live ? "ok" : "idle"
+  const down = daq ? daq.processes.filter((p) => !p.running).map((p) => p.label) : []
+  const tone: Tone = error || (daq && !daq.daq_up) ? "alarm" : down.length ? "warn" : live ? "ok" : "idle"
   return (
     <Tile
       label="GANIL DAQ"
@@ -268,7 +272,7 @@ function DaqTile({ error, daq }: { error: string | null; daq: DaqSummary | null 
       facts={[
         { label: "written", value: live ? (live.storage_off ? "storage off" : formatBytes(live.size)) : "—" },
         { label: "rate", value: daq?.rate_bytes_per_s != null ? `${formatBytes(daq.rate_bytes_per_s)}/s` : "—" },
-        { label: "components", value: daq ? `${daq.components - daq.down.length} / ${daq.components}` : "—" },
+        { label: "components", value: daq ? `${daq.processes.length - down.length} / ${daq.processes.length}` : "—" },
       ]}
       sub={
         <span title={error ?? live?.note ?? undefined}>
@@ -276,8 +280,8 @@ function DaqTile({ error, daq }: { error: string | null; daq: DaqSummary | null 
             ? error
             : daq && !daq.daq_up
               ? "no DAQ process is running"
-              : daq?.down.length
-                ? `down: ${daq.down.join(", ")}`
+              : down.length
+                ? `down: ${down.join(", ")}`
                 : live?.note || "—"}
         </span>
       }

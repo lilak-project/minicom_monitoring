@@ -86,7 +86,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         await status.broadcaster.stop()
-        follow.stop()
         # Release the serial ports, and close every CSV cleanly.
         monitor.stop_all()
 
@@ -138,6 +137,7 @@ async def me(request: Request) -> dict:
 app.include_router(sources.router)
 app.include_router(series.router)
 app.include_router(runs_router.router)
+app.include_router(follow.link.router())  # GET /api/run, /link, /peers; POST /subscribe, /event
 app.include_router(logs.router)
 app.include_router(status.router)
 from .routers import live as _live  # noqa: E402

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react"
 import { Anchor, Badge, Group, Paper, Stack, Table, Text } from "@mantine/core"
 import { Download } from "lucide-react"
+import { HistoryList, RunLink, type Column, type RunLinkView } from "@neon"
 
 import { Section } from "@/components/section"
 import { api } from "@/lib/api"
 import { formatBytes, formatChannel, formatCount } from "@/lib/format"
 import { formatDuration, formatStamp } from "@/lib/time"
-import type { RunList } from "@/lib/types"
+import type { RunEntry, RunList } from "@/lib/types"
 
 /** A live run's row keeps up without the whole table being refetched often. */
 const POLL_MS = 5000
@@ -24,7 +25,39 @@ const POLL_MS = 5000
  * for a recording the service was killed in the middle of, it is recomputed
  * from the CSV, and the row says so.
  */
-export function RunsPanel() {
+/**
+ * Attach (NEON RunLink): the service whose runs minicom follows, and who follows minicom.
+ * Follow DAQ on the All tab is the same thing for the GANIL DAQ in one press.
+ */
+function Attach({ control, onChanged }: { control: boolean; onChanged: () => void }) {
+  const [view, setView] = useState<RunLinkView | null>(null)
+  const [peers, setPeers] = useState<string[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const read = useCallback(() => void api.runLink().then(setView).catch(() => undefined), [])
+  useEffect(() => {
+    read()
+    void api.runPeers().then(setPeers).catch(() => undefined)
+    const timer = setInterval(read, POLL_MS)
+    return () => clearInterval(timer)
+  }, [read])
+  const attach = (leader: string) =>
+    void api.attach(leader).then(
+      (next) => (setView(next), setError(null), onChanged()),
+      (err: Error) => setError(err.message),
+    )
+  return <RunLink view={view} peers={peers} control={control} error={error} onAttach={attach} onDetach={() => attach("")} />
+}
+
+/** What fits a row; the rest opens under it (HistoryList). */
+const COLUMNS: Column<RunEntry>[] = [
+  { key: "run", label: "Run", align: "left", render: (e) => (e.running ? `${e.run} · recording` : e.run) },
+  { key: "console", label: "Console", align: "left", render: (e) => e.source_name },
+  { key: "started", label: "Started", align: "left", render: (e) => formatStamp(e.started_at) },
+  { key: "length", label: "Length", render: (e) => (e.seconds == null ? "—" : formatDuration(e.seconds)) },
+  { key: "mean", label: "Mean intr/s", render: (e) => (e.mean == null ? "—" : formatChannel("intr_per_s", e.mean)) },
+]
+
+export function RunsPanel({ control, onChanged }: { control: boolean; onChanged: () => void }) {
   const [data, setData] = useState<RunList | null>(null)
 
   const refresh = useCallback(() => {
@@ -44,8 +77,9 @@ export function RunsPanel() {
 
   return (
     <Stack gap="xl">
+      <Attach control={control} onChanged={onChanged} />
       <Section
-        title="Runs"
+        title="History"
         description={
           data ? (
             <>
@@ -59,86 +93,39 @@ export function RunsPanel() {
       >
         {data && runs.length === 0 ? (
           <Text c="dimmed" size="sm">
-            Nothing recorded yet. Opening a console starts a run; the bar above its chart is
-            where it is stopped and started.
+            Nothing recorded yet. Start run on the All tab (or a run of the service this one
+            follows) records every open console.
           </Text>
         ) : (
-          <Table.ScrollContainer minWidth={900}>
-            <Table highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Run</Table.Th>
-                  <Table.Th>Console</Table.Th>
-                  <Table.Th>Started</Table.Th>
-                  <Table.Th>Length</Table.Th>
-                  <Table.Th>Rate lines</Table.Th>
-                  <Table.Th>Mean</Table.Th>
-                  <Table.Th>Lowest–highest</Table.Th>
-                  <Table.Th>File</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {runs.map((entry) => (
-                  <Table.Tr key={entry.id}>
-                    <Table.Td>
-                      <Group gap={6} wrap="nowrap">
-                        <Text fw={600} className="tabular">
-                          {entry.run}
-                        </Text>
-                        {entry.running ? (
-                          <Badge size="xs" color="red" variant="light">
-                            recording
-                          </Badge>
-                        ) : null}
-                        {entry.interrupted ? (
-                          <Badge size="xs" color="yellow" variant="light">
-                            interrupted
-                          </Badge>
-                        ) : null}
-                        {entry.appended ? (
-                          <Badge size="xs" variant="default">
-                            appended
-                          </Badge>
-                        ) : null}
-                      </Group>
-                      {entry.note ? (
-                        <Text size="xs" c="dimmed">
-                          {entry.note}
-                        </Text>
-                      ) : null}
-                    </Table.Td>
-                    <Table.Td>{entry.source_name}</Table.Td>
-                    <Table.Td className="tabular">{formatStamp(entry.started_at)}</Table.Td>
-                    <Table.Td className="tabular">
-                      {entry.seconds == null ? "—" : formatDuration(entry.seconds)}
-                    </Table.Td>
-                    <Table.Td className="tabular">{formatCount(entry.rows)}</Table.Td>
-                    <Table.Td className="tabular">
-                      {entry.mean == null ? "—" : `${formatChannel("intr_per_s", entry.mean)} intr/s`}
-                    </Table.Td>
-                    <Table.Td className="tabular">
-                      {entry.min == null || entry.max == null
-                        ? "—"
-                        : `${formatChannel("intr_per_s", entry.min)} – ${formatChannel("intr_per_s", entry.max)}`}
-                    </Table.Td>
-                    <Table.Td>
-                      {entry.rows === 0 ? (
-                        <Text size="sm" c="dimmed">
-                          not written yet
-                        </Text>
-                      ) : (
-                        <Anchor href={api.logDownloadUrl(entry.filename)} download size="sm">
-                          <Group gap={4} wrap="nowrap">
-                            <Download size={14} /> CSV
-                          </Group>
-                        </Anchor>
-                      )}
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+          <HistoryList
+            columns={COLUMNS}
+            rows={runs}
+            rowKey={(entry) => entry.id}
+            bad={(entry) => entry.interrupted}
+            detail={(entry) => (
+              <div className="mc-history-detail">
+                <span className="tabular">
+                  {formatCount(entry.rows)} rate lines · lowest–highest{" "}
+                  {entry.min == null || entry.max == null
+                    ? "—"
+                    : `${formatChannel("intr_per_s", entry.min)} – ${formatChannel("intr_per_s", entry.max)} intr/s`}
+                </span>
+                {entry.note ? <span>{entry.note}</span> : null}
+                {entry.appended ? <span className="faint">added to a file this run already had</span> : null}
+                {entry.interrupted ? <span className="faint">the service was stopped mid-run; rebuilt from the file</span> : null}
+                <span className="tabular">{entry.filename}</span>
+                {entry.rows === 0 ? (
+                  <span className="faint">not written yet</span>
+                ) : (
+                  <Anchor href={api.logDownloadUrl(entry.filename)} download size="sm">
+                    <Group gap={4} wrap="nowrap">
+                      <Download size={14} /> CSV
+                    </Group>
+                  </Anchor>
+                )}
+              </div>
+            )}
+          />
         )}
 
         {data ? (

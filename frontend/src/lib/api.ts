@@ -1,8 +1,10 @@
-import { url } from "@/lib/portal-base"
+import { BASE, url } from "@/lib/portal-base"
+import type { RunLinkView } from "@neon"
 
 import type {
   Me,
   ConsoleResponse,
+  DaqStatus,
   LogList,
   Reference,
   RunEntry,
@@ -13,6 +15,9 @@ import type {
   SourceList,
   SourceSnapshot,
 } from "./types"
+
+/** The portal service minicom follows by default (Follow DAQ). */
+export const GANIL = "ganil_daq_monitoring"
 
 /** Error carrying the backend's message so the UI can show it verbatim. */
 export class ApiError extends Error {
@@ -127,7 +132,20 @@ export const api = {
 
   stopRun: () => request<{ run: string }>(`/api/run/stop`, { method: "POST" }),
 
-  followDaq: (on: boolean) => request<{ on: boolean }>(`/api/run/follow?on=${on}`, { method: "POST" }),
+  /** Follow `leader`'s runs (a portal service name); "" stops following. */
+  attach: (leader: string) =>
+    request<RunLinkView>(`/api/run/attach?leader=${encodeURIComponent(leader)}`, { method: "POST" }),
+
+  runLink: () => request<RunLinkView>(`/api/run/link`),
+
+  runPeers: () => request<string[]>(`/api/run/peers`),
+
+  /** The GANIL DAQ's own status, through the portal (the DAQ card). */
+  daqStatus: async (): Promise<DaqStatus> => {
+    const response = await fetch(`${BASE.replace(/[^/]*$/, "")}${GANIL}/api/status`)
+    if (!response.ok) throw new ApiError(await readErrorMessage(response), response.status)
+    return (await response.json()) as DaqStatus
+  },
 
   stopRecording: (id: string) =>
     request<RunEntry>(`/api/sources/${encodeURIComponent(id)}/recording/stop`, {

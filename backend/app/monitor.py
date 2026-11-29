@@ -468,7 +468,7 @@ class Source:
             "recording": self.recording.as_dict() if self.recording else None,
             "next_run": runs.index.next_label(),
             "current_run": monitor.run,
-            "follow_daq": _follow_state(),
+            "run_leader": _leader(),
             "held_by": self.holders(),
         }
 
@@ -524,10 +524,10 @@ def slug(name: str, taken: set[str]) -> str:
     raise ValueError("too many sources with that name")
 
 
-def _follow_state() -> dict:
+def _leader() -> dict | None:
     from . import follow  # follow imports this module
 
-    return {"on": follow.on(), "error": follow.state["error"], "daq": follow.state["daq"]}
+    return follow.leader()
 
 
 class Monitor:
@@ -597,7 +597,7 @@ class Monitor:
     def start_run(self, label: str | None = None, note: str = "", daq: str | None = None) -> dict:
         """Close whatever run was going and record every open console to the next one.
 
-        `daq` names the DAQ run this one follows (see follow.py); None when started by hand."""
+        `daq` is the key of the leader's run this one follows (see follow.py); None when started by hand."""
         self.stop_run()
         text = runs.safe_run_label(label) if label else runs.index.next_label()
         self.run = {"run": text, "note": note.strip()[:200], "started_at": time.time(), "daq": daq}

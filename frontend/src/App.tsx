@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react"
-import { Brand, Choice, Screen, Spacer, StateDot, ThemeSwitch, type TabItem, type Tone } from "@neon"
+import { Brand, Choice, Screen, Spacer, StateDot, Tabs, ThemeSwitch, type TabItem, type Tone } from "@neon"
 
 import { OverviewPanel } from "@/components/overview-panel"
 import { RunsPanel } from "@/components/runs-panel"
-import { TabsWithMore } from "@/components/tab-more"
 import { ReferencePanel } from "@/components/reference-panel"
 import { SourcePanel } from "@/components/source-panel"
 import { SourcesPanel } from "@/components/sources-panel"
@@ -113,7 +112,7 @@ export default function App() {
       state: sourceSummary(source),
       tone: sourceTone(source),
     })),
-    { value: RUNS_TAB, label: "Runs", ...(recording > 0 ? { state: `recording ${recording}`, tone: "ok" as Tone } : {}) },
+    { value: RUNS_TAB, label: "History", ...(recording > 0 ? { state: `recording ${recording}`, tone: "ok" as Tone } : {}) },
     { value: REFERENCE_TAB, label: "Reference" },
   ]
 
@@ -123,7 +122,7 @@ export default function App() {
         <>
           {/* Monitoring is stated, not implied by missing buttons. */}
           <Brand name="minicom" readOnly={!control} />
-          <TabsWithMore items={tabs} value={active} onChange={setRequestedTab} />
+          <Tabs items={tabs} value={active} onChange={setRequestedTab} />
           <Spacer />
           {/* The socket, and this machine's clock: a clock minutes out of step
               is worth saying (times here are the server's, so the chart is
@@ -156,7 +155,7 @@ export default function App() {
       ) : active === REFERENCE_TAB ? (
         <ReferencePanel reference={reference} />
       ) : active === RUNS_TAB ? (
-        <RunsPanel />
+        <RunsPanel control={control} onChanged={refresh} />
       ) : active === SOURCES_TAB ? (
         <SourcesPanel sources={sources} reference={reference} onChanged={refresh} />
       ) : (

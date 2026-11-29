@@ -74,8 +74,8 @@ export interface SourceSnapshot {
   next_run: string
   /** The run every open console records to, or null between runs. */
   current_run: { run: string; note: string; started_at: number; daq: string | null } | null
-  /** Runs started and stopped by the GANIL DAQ (follow.py); error = why it cannot ask. */
-  follow_daq: { on: boolean; error: string | null; daq: DaqSummary | null }
+  /** The service whose runs this one follows (attach, follow.py); error = its last signal failed. */
+  run_leader: { service: string; error: string | null } | null
   held_by: Holder[]
 }
 
@@ -236,11 +236,10 @@ export interface Me {
   standalone: boolean
 }
 
-/** What ganil_daq_monitoring last said, as follow.py keeps it. */
-export interface DaqSummary {
+/** ganil_daq_monitoring's `GET /api/status`, the part the DAQ card shows. */
+export interface DaqStatus {
   live: { run: number; note: string; elapsed_s: number; size: number; storage_off: boolean } | null
   daq_up: boolean
   rate_bytes_per_s: number | null
-  down: string[]
-  components: number
+  processes: { label: string; running: boolean }[]
 }

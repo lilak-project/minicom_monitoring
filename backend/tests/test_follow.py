@@ -1,6 +1,6 @@
-"""Following the DAQ: its run starts ours, a new attempt restarts it, its end stops only a followed run.
+"""Attach: a leader's start records under its number, a new start replaces it, its stop ends only a followed run.
 
-    python tests/test_follow.py
+    ~/web_service/service_manager/.venv/bin/python tests/test_follow.py
 """
 
 import os
@@ -12,22 +12,31 @@ from app import follow  # noqa: E402
 from app.monitor import monitor  # noqa: E402
 
 calls = []
-monitor.start_run = lambda label, note="", daq=None: (calls.append(("start", label, daq)), setattr(monitor, "run", {"run": label, "daq": daq}))
-monitor.stop_run = lambda: (calls.append(("stop",)), setattr(monitor, "run", None))
+
+
+def start_run(label, note="", daq=None):
+    calls.append(("start", label, daq))
+    monitor.run = {"run": label or "99", "daq": daq, "started_at": 1.0}
+    return monitor.run
+
+
+def stop_run():
+    calls.append(("stop",))
+    ended, monitor.run = monitor.run, None
+    return ended
+
+
+monitor.start_run, monitor.stop_run = start_run, stop_run
 
 monitor.run = None
-follow.apply({"run": 240, "note": "beam", "started": "T1"})
-follow.apply({"run": 240, "note": "beam", "started": "T1"})  # same attempt: nothing
-assert calls == [("start", "240", "240@T1")], calls
-follow.apply({"run": 240, "started": "T2"})  # same number, new attempt
-assert calls[-1] == ("start", "240", "240@T2"), calls
-follow.apply(None)
-assert calls[-1] == ("stop",), calls
+assert follow._on_event("start", {"run": 240, "key": "g:240@T1"}) == "240"
+assert calls == [("start", "240", "g:240@T1")], calls
+assert follow._state()["linked"] == "g:240@T1" and follow._state()["state"] == "running"
+assert follow._on_event("stop", {"run": 240}) == "240"
+assert calls[-1] == ("stop",)
+assert follow._on_event("start", {"run": None, "key": "g:None@T2"}) == "99"  # no number: minicom's own
 
 calls.clear()
-monitor.run = {"run": "9", "daq": None}  # started by hand
-follow.apply(None)
-assert calls == [], calls
-s = follow.summary({"live": None, "daq_up": True, "processes": [{"label": "a", "running": True}, {"label": "b", "running": False}]})
-assert s["down"] == ["b"] and s["components"] == 2 and s["daq_up"], s
+monitor.run = {"run": "9", "daq": None, "started_at": 1.0}  # started by hand
+assert follow._on_event("stop", {"run": 240}) is None and calls == [], calls
 print("ok")

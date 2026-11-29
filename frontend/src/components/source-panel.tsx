@@ -176,8 +176,8 @@ export function SourcePanel({
         </div>
       </Panel>
 
-      {/* Following the DAQ, the DAQ starts and stops runs: no hand buttons to fight it. */}
-      <RecordingBar source={source} control={control && !source.follow_daq?.on} onChanged={onChanged} />
+      {/* Attached, the leader starts and stops runs: no hand buttons to fight it. */}
+      <RecordingBar source={source} control={control && !source.run_leader} onChanged={onChanged} />
 
       <ChartCard
         channel={channel}

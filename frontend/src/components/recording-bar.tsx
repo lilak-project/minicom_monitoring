@@ -81,7 +81,7 @@ export function RecordingBar({
           {rec ? (
             <Tag label="RUN" on>{rec.run}</Tag>
           ) : control && open && editing !== null ? (
-            <span className="mc-nextedit">
+            <span className="neon-runbar-edit">
               <input
                 className="neon-input num"
                 autoFocus
@@ -97,7 +97,7 @@ export function RecordingBar({
               </Command>
             </span>
           ) : control && open ? (
-            <button type="button" className="mc-tagkey" title="Change the next run's label" onClick={() => setEditing(nextRun)}>
+            <button type="button" className="neon-tagkey" title="Change the next run's label" onClick={() => setEditing(nextRun)}>
               <Tag label="NEXT">{nextRun}</Tag>
             </button>
           ) : (

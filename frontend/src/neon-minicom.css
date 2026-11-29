@@ -60,10 +60,4 @@
 .console-line.is-rate { background: color-mix(in srgb, var(--neon-accent) 10%, transparent); color: var(--neon-accent); }
 .console-time { flex: none; color: var(--neon-dim); font-variant-numeric: tabular-nums; }
 /* NEXT is a key: press it to edit the next run's label; it edits in place. */
-.mc-tagkey { all: unset; cursor: pointer; }
-.mc-tagkey:hover .neon-fixed { border-color: var(--neon-accent); }
-.mc-tagkey:focus-visible .neon-fixed { outline: 2px solid var(--neon-accent); outline-offset: 1px; }
-.mc-nextedit { display: inline-flex; align-items: center; gap: 6px; }
-.mc-nextedit .neon-input { width: 96px; height: 24px; padding: 0 6px; box-sizing: border-box; font-size: var(--neon-fs-small); }
-.mc-nextedit .neon-command { height: 24px; }
 .mc-recline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--neon-fs-small); }
