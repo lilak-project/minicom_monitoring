@@ -149,6 +149,10 @@ def lock_path(port: str, directory: Path | None = None) -> Path:
 
 
 def _alive(pid: int) -> bool:
+    # Only a real process number: -1 and 0 mean "every process" / "this group"
+    # to kill(2), and a huge value overflows. Any of those is a stale lock.
+    if not isinstance(pid, int) or not 1 < pid < 2**31:
+        return False
     try:
         os.kill(pid, 0)
     except OSError as err:

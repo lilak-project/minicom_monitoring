@@ -13,8 +13,13 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 pidfile="$here/.minicom_monitoring.pid"
 logfile="$here/minicom_monitoring.server.log"
 
-if [[ -f "$pidfile" ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
-  echo "Already running as PID $(cat "$pidfile"). Stop it with ./stop_server.sh first." >&2
+# A pid file is only believed when it holds a plain process number (2 .. 2^31-1);
+# anything else is stale and skipped, never passed to kill.
+pid=""
+[[ -f "$pidfile" ]] && pid="$(cat "$pidfile")"
+case "$pid" in ''|*[!0-9]*) pid="" ;; esac
+if [ -n "$pid" ] && [ "$pid" -gt 1 ] && [ "$pid" -lt 2147483648 ] && kill -0 "$pid" 2>/dev/null; then
+  echo "Already running as PID $pid. Stop it with ./stop_server.sh first." >&2
   exit 1
 fi
 
