@@ -18,7 +18,7 @@ import { useAction } from "@/hooks/use-action"
 import { api } from "@/lib/api"
 import { describeHolder, formatCount } from "@/lib/format"
 import type { Reference, SerialPort, SourceKind, SourceSnapshot } from "@/lib/types"
-import { Choice } from "@neon"
+import { Choice, FileDialog } from "@neon"
 
 /** A console being edited, before it is saved. */
 interface Draft {
@@ -66,6 +66,7 @@ export function SourcesPanel({
   const [ports, setPorts] = useState<SerialPort[]>([])
   const [draft, setDraft] = useState<Draft>(() => blank(reference))
   const [editing, setEditing] = useState(false)
+  const [picking, setPicking] = useState(false)
   const { pending, run } = useAction()
 
   const refreshPorts = useCallback(() => {
@@ -269,12 +270,19 @@ export function SourcesPanel({
                   comboboxProps={{ withinPortal: true }}
                 />
               ) : (
-                <TextInput
-                  label="Capture file"
-                  placeholder={reference?.default_capture_path}
-                  value={draft.path}
-                  onChange={(event) => setDraft({ ...draft, path: event.currentTarget.value })}
-                />
+                <Group gap="xs" align="flex-end" wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
+                  <TextInput
+                    label="Capture file"
+                    placeholder={reference?.default_capture_path}
+                    value={draft.path}
+                    onChange={(event) => setDraft({ ...draft, path: event.currentTarget.value })}
+                    style={{ flex: 1, minWidth: 0 }}
+                  />
+                  {/* The shared file picker, inside the capture folders (backend capture_roots). */}
+                  <button type="button" className="neon-command" onClick={() => setPicking(true)}>
+                    Browse
+                  </button>
+                </Group>
               )}
             </Group>
 
@@ -360,6 +368,15 @@ export function SourcesPanel({
           ))
         )}
       </Section>
+      {picking ? (
+        <FileDialog
+          mode="file"
+          title="Capture file"
+          start={draft.path ? draft.path.replace(/\/[^/]*$/, "") : undefined}
+          onClose={() => setPicking(false)}
+          onConfirm={([path]) => { setDraft({ ...draft, path }); setPicking(false) }}
+        />
+      ) : null}
     </Stack>
   )
 }

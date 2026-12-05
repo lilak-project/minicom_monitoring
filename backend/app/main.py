@@ -144,6 +144,13 @@ from .routers import live as _live  # noqa: E402
 app.include_router(_live.router)
 # The LILAK elog asks this service to fill a task log; see app/elog.py.
 app.include_router(elog.router)
+# The "Capture file" picker (neon_ui FileDialog): browse only the capture folders.
+from lilak_daq.files import make_router as _files_router  # noqa: E402
+from .config import DATA_DIR, capture_roots  # noqa: E402
+# Only those who may control (a portal manager or an admin of this service) browse: these are host folders.
+app.include_router(_files_router(roots=capture_roots, store=DATA_DIR / "file-marks",
+                                 allow=lambda request: access.who(request)["control"],
+                                 why="minicom capture files (the Capture file picker)"))
 
 
 @app.get("/api/health", tags=["meta"])

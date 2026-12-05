@@ -60,3 +60,25 @@ MAX_MAX_POINTS = 20000
 
 #: Offered as the placeholder when adding a capture file.
 DEFAULT_CAPTURE_PATH = os.environ.get("MINICOM_CAPTURE_PATH", "/tmp/minicom_ttyUSB1.cap")
+
+#: The folders the "Capture file" picker may show (lilak_daq.files). One per line in
+#: ``<DATA_DIR>/capture-roots.txt`` (each machine its own: grgroup's minicom writes
+#: /tmp/ttyusb*.log, the Mac's stand-in consoles are under <STATE_ROOT>/fake), or
+#: MINICOM_CAPTURE_ROOTS with ':' between them. Read on every call, so an edit applies at once.
+#: Neither set: no folder at all -- a machine names its capture folder (narrowly: /tmp holds
+#: every user's scratch) before the picker shows anything. Under the portal each folder outside
+#: its data folder also waits for a manager's outside-path approval (lilak_daq.files).
+CAPTURE_ROOTS_FILE = DATA_DIR / "capture-roots.txt"
+
+
+def capture_roots() -> list[str]:
+    text = os.environ.get("MINICOM_CAPTURE_ROOTS")
+    if text is not None:
+        listed = text.split(":")
+    else:
+        try:
+            listed = CAPTURE_ROOTS_FILE.read_text().splitlines()
+        except OSError:
+            listed = []
+    roots = [os.path.expanduser(r.strip()) for r in listed if r.strip() and not r.strip().startswith("#")]
+    return [r for r in roots if os.path.isdir(r)]
